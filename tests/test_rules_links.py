@@ -19,6 +19,22 @@ def test_broken_link_reports_missing_file(run_rule) -> None:
     assert "docs/guide.md" in diags[0].message
 
 
+def test_link_case_matches_each_component(run_rule) -> None:
+    files = {"docs/guide.md": "# Guide\n"}
+    diags = run_rule("MDD001", "[g](Docs/Guide.md) [self](DOC.md)", files)
+    assert messages(diags) == [
+        "Link target 'Docs/Guide.md' differs in case from 'docs/guide.md'",
+        "Link target 'DOC.md' differs in case from 'doc.md'",
+    ]
+
+
+def test_image_case_preserves_root_and_fragment(run_rule) -> None:
+    diags = run_rule("MDD001", "![x](/IMG/x.svg#icon)", {"img/x.svg": ""})
+    assert messages(diags) == [
+        "Image target '/IMG/x.svg#icon' differs in case from '/img/x.svg#icon'"
+    ]
+
+
 def test_valid_relative_links_pass(run_rule) -> None:
     files = {"docs/guide.md": "# Guide\n", "img/a.png": "x"}
     text = "[g](docs/guide.md) [i](./img/a.png) ![i](img/a.png) [d](docs)\n"

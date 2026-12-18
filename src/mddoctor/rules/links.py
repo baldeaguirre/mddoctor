@@ -53,15 +53,46 @@ class BrokenLink(Rule):
     severity = Severity.ERROR
 
     def check(self, doc: Document, ctx: Context) -> Iterator[Diagnostic]:
+        listings: dict[Path, set[str]] = {}
         for link in doc.links:
             local = parse_local_target(link.target, doc, ctx)
-            if local is None or local.path == doc.path:
+            if local is None or str(local.path) == str(doc.path):
                 continue
-            if not local.path.exists():
-                what = "Image" if link.is_image else "Link"
-                yield self.diagnostic(
-                    doc, link.line, link.column, f"{what} target '{link.target}' does not exist"
-                )
+            what = "Image" if link.is_image else "Link"
+            actual = _matching_path(local.path, ctx.root, listings)
+            if actual is not None and str(actual) != str(local.path):
+                rooted = link.target.startswith("/")
+                base = ctx.root if rooted else doc.path.parent
+                correction = Path(os.path.relpath(actual, base)).as_posix()
+                if rooted:
+                    correction = "/" + correction
+                correction += re.sub(r"^[^?#]*", "", link.target)
+                message = f"{what} target '{link.target}' differs in case from '{correction}'"
+            elif actual is None and not local.path.exists():
+                message = f"{what} target '{link.target}' does not exist"
+            else:
+                continue
+            yield self.diagnostic(doc, link.line, link.column, message)
+
+
+def _matching_path(path: Path, root: Path, listings: dict[Path, set[str]]) -> Path | None:
+    if not path.is_relative_to(root):
+        return None
+    parent = root
+    for part in path.relative_to(root).parts:
+        if parent not in listings:
+            try:
+                listings[parent] = set(os.listdir(parent))
+            except OSError:
+                return None
+        names = listings[parent]
+        if part not in names:
+            matches = [name for name in names if name.casefold() == part.casefold()]
+            if len(matches) != 1:
+                return None
+            part = matches[0]
+        parent /= part
+    return parent if parent.exists() else None
 
 
 @register
