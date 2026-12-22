@@ -21,6 +21,7 @@ ruff check .
 ruff format --check .
 pytest --cov
 python -m mddoctor check README.md docs CONTRIBUTING.md
+python -m benchmarks.run --files 1000   # optional: performance and correctness oracle
 ```
 
 CI runs the same commands on Linux, macOS, and Windows.

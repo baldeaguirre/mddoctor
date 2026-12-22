@@ -22,6 +22,8 @@ It also generates and verifies tables of contents. It needs no network access an
 - [Rules](#rules)
 - [Configuration](#configuration)
 - [Suppressing diagnostics](#suppressing-diagnostics)
+- [Roadmap and quality bars](#roadmap-and-quality-bars)
+- [Benchmark](#benchmark)
 - [Project structure](#project-structure)
 - [Development](#development)
 - [Known limitations](#known-limitations)
@@ -221,6 +223,27 @@ Lines in this region may have trailing whitespace.
 With no rules listed, a directive applies to every rule. Directives inside code blocks and
 code spans are ignored, so they can be documented safely.
 
+## Roadmap and quality bars
+
+`mddoctor` v0.1 uses a line-based scanner. The goal is a spec-exact engine: a from-scratch
+CommonMark block and inline parser that keeps exact positions, an incremental link graph, and a
+fixer that provably never changes a document's meaning. Every milestone has a bar that can be
+checked by running a command; they are listed, with the fixer's guarantees and the scale
+targets, in [docs/PLAN.md](docs/PLAN.md).
+
+## Benchmark
+
+A deterministic generator builds a made-up docs tree with a known number of broken links and
+anchors, and the benchmark fails unless `mddoctor` reports exactly those defects.
+
+```bash
+python -m benchmarks.run --files 3000
+```
+
+The output is JSON with separate timings for discovery, load and parse, and rule checking.
+Current numbers and the targets they are measured against are in
+[docs/PLAN.md](docs/PLAN.md#scale-targets).
+
 ## Project structure
 
 ```text
@@ -238,6 +261,7 @@ src/mddoctor/
 ├── toc.py          # table-of-contents generation
 └── rules/          # one module per rule family + registry
 tests/              # pytest suite (parser, rules, config, CLI, ...)
+benchmarks/         # synthetic docs-tree generator and benchmark with a defect oracle
 docs/               # PLAN.md and ARCHITECTURE.md
 examples/           # a deliberately broken docs tree
 ```

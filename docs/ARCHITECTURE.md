@@ -76,6 +76,31 @@ CLI args ─► config.load_config ─► discovery.find_markdown_files
 3. Add tests using the `run_rule` fixture from `tests/conftest.py`.
 4. Run `mddoctor rules` to check that the rule shows up.
 
+## Planned engine architecture
+
+Status: **planned**. Today `parser.py` is a line scanner that produces one flat `Document`.
+The milestones in [PLAN.md](PLAN.md) replace it with layers that keep exact source positions:
+
+```text
+bytes ─► block parser ─► block tree ─► inline parser ─► inline tree
+                              │                              │
+                              └──────────────┬───────────────┘
+                                             ▼
+                                    link graph (files, headings, links)
+                                             │
+                      ┌──────────────────────┼──────────────────────┐
+                      ▼                      ▼                      ▼
+                  rules / diagnostics   safe fixer            HTML / SARIF report
+```
+
+- **Block tree and inline tree** carry byte offsets, so a fix can name the exact span it edits.
+- **Link graph** is built once per project and cached by content hash. When one file changes,
+  only that file and the files that link to it are re-checked.
+- **Fixer** works on spans from the trees and verifies, before writing, that re-parsing the result
+  gives the same structure apart from the intended change.
+- The existing `Rule` interface stays; rules will read the trees and the graph instead of the flat
+  `Document`.
+
 ## Testing strategy
 
 - Parser, slugs, rules, config, discovery, engine, reporters, and TOC each have a
